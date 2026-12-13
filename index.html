@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Unofficial community tool that checks the Sitecore container registry every few minutes and shows new image tags and moving tag changes." />
+    <title>scr-tags: unofficial Sitecore container tag browser</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#results">Skip to results</a>
+
+    <div class="shell">
+      <aside class="rail">
+        <a class="rail-logo" href="?" aria-label="scr-tags, all tags">
+          <svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg>
+        </a>
+        <nav class="tabs" aria-label="Views">
+          <a href="?" data-view="tags"><svg class="icon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg><span>Tags</span></a>
+          <a href="?view=products" data-view="products"><svg class="icon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24"><path d="M11 21.7a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"></path><path d="M12 22V12M3.3 7 12 12l8.7-5"></path></svg><span>Products</span></a>
+          <a href="?view=calendar" data-view="calendar"><svg class="icon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg><span>Calendar</span></a>
+          <a href="?view=feed" data-view="feed"><svg class="icon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><span>What's new</span>
+            <span class="badge-new" id="feed-badge" hidden></span>
+          </a>
+        </nav>
+      </aside>
+
+      <div class="content">
+        <header class="top">
+          <div class="hello">
+            <h1>Sitecore container tags</h1>
+            <p class="lead">
+              Image tags on the Sitecore registry, checked every few minutes. See when a moving tag gets a new build.
+              <span class="unofficial">Unofficial community tool</span>
+            </p>
+          </div>
+          <div class="top-tools">
+            <div class="combo search" role="search">
+              <label class="sr-only" for="f-q">Search images or tags</label>
+              <input id="f-q" name="q" form="filters" type="search" autocomplete="off" spellcheck="false" placeholder="Search images or tags…" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="f-q-list" />
+              <span class="search-btn" aria-hidden="true">
+                <svg class="icon" width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path></svg>
+              </span>
+              <div class="listbox" id="f-q-list" role="listbox" aria-label="Suggestions" hidden></div>
+            </div>
+            <details class="pop pop-right" id="live-pop">
+              <summary class="pill live" id="live"><span class="dot" aria-hidden="true"></span><span id="live-label">Live</span></summary>
+              <div class="pop-panel">
+                <p class="pop-title">Check for new data</p>
+                <div class="seg" id="refresh-every" role="group" aria-label="How often to check">
+                  <button type="button" data-minutes="1">1 min</button>
+                  <button type="button" data-minutes="5">5 min</button>
+                  <button type="button" data-minutes="15">15 min</button>
+                  <button type="button" data-minutes="0">Off</button>
+                </div>
+                <p class="hint" id="live-text">Loading…</p>
+                <button type="button" class="btn btn-dark" id="refresh-now">Check now</button>
+              </div>
+            </details>
+            <div class="prefs">
+              <div class="theme-switch zone-switch" id="zone" role="group" aria-label="Show times in">
+                <button type="button" data-zone="local" aria-pressed="true" title="Show times in your local time zone">Local</button>
+                <button type="button" data-zone="utc" aria-pressed="false" title="Show times in UTC">UTC</button>
+              </div>
+              <div class="theme-switch" id="theme" role="group" aria-label="Theme">
+                <button type="button" data-theme-choice="system" aria-pressed="true" aria-label="System theme" title="System">
+                  <svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"></circle><path class="fill" d="M10 3.5v13a6.5 6.5 0 0 0 0-13z"></path></svg>
+                </button>
+                <button type="button" data-theme-choice="light" aria-pressed="false" aria-label="Light theme" title="Light">
+                  <svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.5"></circle><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"></path></svg>
+                </button>
+                <button type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Dark theme" title="Dark">
+                  <svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="notice" id="notice" role="status" hidden></div>
+
+        <section class="stats" aria-label="Summary">
+          <div class="stat">
+            <div class="stat-head"><p class="stat-label">Images</p><span class="stat-icon blue" aria-hidden="true"><svg class="icon" width="16" height="16" viewBox="0 0 24 24"><path d="M11 21.7a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"></path><path d="M12 22V12M3.3 7 12 12l8.7-5"></path></svg></span></div>
+            <p class="stat-value" id="st-images">–</p>
+            <p class="stat-sub" id="st-images-sub"></p>
+          </div>
+          <div class="stat">
+            <div class="stat-head"><p class="stat-label">Tags</p><span class="stat-icon pink" aria-hidden="true"><svg class="icon" width="16" height="16" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg></span></div>
+            <p class="stat-value" id="st-tags">–</p>
+            <p class="stat-sub" id="st-tags-sub"></p>
+          </div>
+          <div class="stat">
+            <div class="stat-head"><p class="stat-label" id="st-changes-label">Changes, last 7 days</p><span class="stat-icon peach" aria-hidden="true"><svg class="icon" width="16" height="16" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg></span></div>
+            <p class="stat-value" id="st-changes">–</p>
+            <p class="stat-sub" id="st-changes-sub"></p>
+          </div>
+          <div class="stat stat-accent">
+            <p class="stat-label">Latest push to scr.sitecore.com</p>
+            <p class="stat-value" id="st-fresh">–</p>
+            <p class="stat-sub stat-tag" id="subtitle">Loading data…</p>
+            <p class="stat-sub" id="refreshed"></p>
+          </div>
+        </section>
+
+        <form id="filters" class="filters" aria-label="Filters">
+          <details class="pop" id="pop-saved" hidden>
+            <summary class="chip-btn saved-btn">
+              <svg class="icon" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path d="M4 2h8v12l-4-3-4 3z"></path></svg>
+              Saved<span class="val"></span>
+            </summary>
+            <div class="pop-panel saved-panel"></div>
+          </details>
+          <details class="pop" id="pop-ns">
+            <summary class="chip-btn" data-filter="ns">Namespace<span class="val"></span></summary>
+            <input type="hidden" name="ns" />
+            <div class="pop-panel menu"></div>
+          </details>
+          <details class="pop" id="pop-ver">
+            <summary class="chip-btn" data-filter="ver">Version<span class="val"></span></summary>
+            <input type="hidden" name="ver" />
+            <div class="pop-panel menu"></div>
+          </details>
+          <details class="pop" id="pop-win">
+            <summary class="chip-btn" data-filter="win">Windows<span class="val"></span></summary>
+            <input type="hidden" name="win" />
+            <div class="pop-panel menu"></div>
+          </details>
+          <details class="pop" id="pop-os">
+            <summary class="chip-btn" data-filter="os">OS build<span class="val"></span></summary>
+            <div class="pop-panel">
+              <label for="f-os">OS build starts with</label>
+              <div class="combo">
+                <input id="f-os" name="os" type="text" autocomplete="off" spellcheck="false" inputmode="decimal" placeholder="e.g. 10.0.20348" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="f-os-list" aria-describedby="f-os-hint" />
+                <div class="listbox" id="f-os-list" role="listbox" aria-label="OS builds" hidden></div>
+              </div>
+              <p class="hint" id="f-os-hint">10.0.17763 = ltsc2019, 10.0.20348 = ltsc2022, 10.0.26100 = ltsc2025</p>
+            </div>
+          </details>
+          <details class="pop" id="pop-date">
+            <summary class="chip-btn" data-filter="date">Updated<span class="val"></span></summary>
+            <input type="hidden" name="from" />
+            <input type="hidden" name="to" />
+            <div class="pop-panel datepicker" id="datepicker" role="group" aria-label="Updated between"></div>
+          </details>
+          <details class="pop" id="pop-save" hidden>
+            <summary class="chip-btn save-btn">
+              <svg class="icon" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"></path></svg>
+              Save filters
+            </summary>
+            <div class="pop-panel save-panel"></div>
+          </details>
+          <button type="reset" class="link-btn" id="clear-all" hidden>Clear all</button>
+        </form>
+
+        <section id="results" tabindex="-1" aria-label="Results"></section>
+        <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
+
+        <footer class="site-footer">
+          Unofficial community tool, not affiliated with, endorsed by or supported by Sitecore. Data comes from Sitecore's public
+          <a href="https://github.com/Sitecore/docker-images/blob/master/tags/sitecore-tags.json" class="ext" target="_blank" rel="noopener noreferrer">sitecore-tags.json<svg class="icon" aria-hidden="true" width="11" height="11" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4"></path></svg><span class="sr-only"> (opens in a new tab)</span></a>
+          and the public registry, scr.sitecore.com. Digests and times come from the registry, because Sitecore's tag list can lag it.
+          The registry is checked about every 5 minutes; a change usually shows here within 5–15 minutes, but checks can run late.
+          No cookies or tracking; your settings and saved filters stay in this browser.
+          <a href="https://github.com/suryagahlot/scr-tags" class="ext" target="_blank" rel="noopener noreferrer">Source on GitHub<svg class="icon" aria-hidden="true" width="11" height="11" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4"></path></svg><span class="sr-only"> (opens in a new tab)</span></a>
+          (MIT licence) · <a href="third-party-notices.txt">Third-party notices</a>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

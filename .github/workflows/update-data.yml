@@ -1,0 +1,79 @@
+name: Update data
+
+on:
+  schedule:
+    # Every 5 minutes. Each run is a fast check (registry listing, inspect only moved tags), or once a
+    # day, in the 04:00 UTC hour, a full check (inspect every moving tag); the script decides (MODE=auto).
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check mode
+        type: choice
+        options: [fast, full]
+        default: fast
+
+permissions: {}
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # Runs only where the repository variable ENABLE_DATA_UPDATES is 'true'. Forks and copies
+    # don't inherit it, so they don't start polling the registry by accident.
+    if: vars.ENABLE_DATA_UPDATES == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write # commit data/*.json
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch tip, not the commit the run was queued at: a run that waited behind another
+          # must read that run's data (lastFullCheck included), or it repeats work and its push conflicts.
+          ref: main
+          persist-credentials: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # No npm install: the data scripts use only Node built-ins, so no third-party code runs
+      # in the one job that can write to the repository.
+      - name: Fetch, verify against scr.sitecore.com, write data
+        run: npm run update-data
+        env:
+          MODE: ${{ inputs.mode || 'auto' }}
+          CONCURRENCY: 16
+
+      - run: npm run validate-data
+
+      - name: Commit if changed
+        id: commit
+        run: |
+          if [ -z "$(git status --porcelain -- data)" ]; then
+            echo "No data changes."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/tags.json data/history.json
+          git commit -m "data: update $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase --quiet # in case someone pushed while this run was working
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  # Commits made with GITHUB_TOKEN don't trigger other workflows, so deploy from here.
+  deploy:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
