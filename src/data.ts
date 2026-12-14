@@ -42,38 +42,23 @@ export interface Data {
   options: { images: string[]; namespaces: string[]; versions: string[]; targets: string[]; osBuilds: string[] };
   /** Tag count per image, for search suggestions. */
   tagCounts: Map<string, number>;
-  /** Identifies this copy of tags.json (ETag or Last-Modified), to detect updates cheaply. */
-  validator: string;
 }
 
 const TAGS_URL = 'data/tags.json';
 
-function validatorOf(response: Response): string {
-  return response.headers.get('etag') ?? response.headers.get('last-modified') ?? '';
-}
-
-/** Asks the server whether tags.json changed, without downloading it. "" if it can't tell. */
-export async function currentValidator(): Promise<string> {
-  const response = await fetch(TAGS_URL, { method: 'HEAD', cache: 'no-cache', credentials: 'omit' });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return validatorOf(response);
-}
-
-async function loadJson<T>(url: string, validate: (data: unknown) => T): Promise<{ value: T; validator: string }> {
+async function loadJson<T>(url: string, validate: (data: unknown) => T): Promise<T> {
   const response = await fetch(url, { cache: 'no-cache', credentials: 'omit' });
   if (!response.ok) throw new Error(`Could not load ${url} (HTTP ${response.status}).`);
-  return { value: validate(await response.json()), validator: validatorOf(response) };
+  return validate(await response.json());
 }
 
 const byVersionDesc = new Intl.Collator('en', { numeric: true }).compare;
 
 export async function loadData(): Promise<Data> {
-  const [tagsResult, historyResult] = await Promise.all([
+  const [tags, history] = await Promise.all([
     loadJson<TagsFile>(TAGS_URL, validateTagsFile),
     loadJson<HistoryFile>('data/history.json', validateHistoryFile),
   ]);
-  const tags = tagsResult.value;
-  const history = historyResult.value;
   const tagCounts = new Map<string, number>();
 
   const rows: Row[] = [];
@@ -138,7 +123,6 @@ export async function loadData(): Promise<Data> {
     events,
     fixedByDigest,
     tagCounts,
-    validator: tagsResult.validator,
     options: {
       images: tags.repositories.map((r) => r.name),
       namespaces: [...new Set(tags.repositories.map((r) => r.namespace))].sort(),

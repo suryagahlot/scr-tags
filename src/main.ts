@@ -1,9 +1,8 @@
 import { mountBookmarks, type Bookmarks } from './bookmarks.ts';
 import { clearable } from './clearable.ts';
 import { combobox, type Suggestion } from './combobox.ts';
-import { assignDays, currentValidator, loadData, type Data, type Row } from './data.ts';
-import { byId, externalLink, h, icon } from './dom.ts';
-import { startLive } from './live.ts';
+import { assignDays, loadData, type Data, type Row } from './data.ts';
+import { byId, externalLink, h } from './dom.ts';
 import { menu, type Menu } from './menu.ts';
 import { datepicker } from './datepicker.ts';
 import { FILTER_KEYS, emptyFilters, filtersQuery, parseState, stateQuery, type Filters, type State } from './state.ts';
@@ -18,7 +17,6 @@ import { renderTags } from './views/tags.ts';
 const form = byId<HTMLFormElement>('filters');
 const results = byId<HTMLElement>('results');
 const announce = byId<HTMLElement>('announce');
-const notice = byId<HTMLElement>('notice');
 
 let data: Data;
 
@@ -51,8 +49,6 @@ const ctx: ViewContext = {
     state = { ...state, ...change };
     commit(true);
   },
-  changed: new Set(),
-  newSince: '',
 };
 
 // --- Form <-> state -------------------------------------------------------------
@@ -169,7 +165,6 @@ function render(): void {
   const dateChip = form.querySelector<HTMLElement>('[data-filter="date"]');
   if (dateChip?.firstChild) dateChip.firstChild.textContent = dateWord;
   byId('datepicker').setAttribute('aria-label', `${dateWord} between`);
-  renderCounts();
   results.replaceChildren();
   announce.textContent = renderers[state.view](results, data, state, ctx);
   if (focusKey) results.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
@@ -194,14 +189,6 @@ function mountZone(group: HTMLElement): void {
     });
   }
   sync();
-}
-
-function renderCounts(): void {
-  const fresh = data.events.filter((e) => e.ev.detectedAt > ctx.newSince).length;
-  const badge = byId('feed-badge');
-  badge.hidden = fresh === 0;
-  badge.textContent = fresh > 99 ? '99+' : String(fresh);
-  badge.title = `${fresh} new since you opened this page`;
 }
 
 /** The summary cards; the accent one shows the latest push to the registry and when the data was refreshed. */
@@ -253,54 +240,6 @@ function fillOptions(): void {
   menus.win?.setOptions(data.options.targets);
 }
 
-// --- Live updates -----------------------------------------------------------------
-
-/** Moving tags whose digest or OS build differ between two loads. */
-function movedTags(before: Data, after: Data): Row[] {
-  const old = new Map(before.rows.map((r) => [`${r.image}:${r.t.tag}`, r.t]));
-  return after.rows.filter((r) => {
-    if (r.t.kind !== 'moving') return false;
-    const prev = old.get(`${r.image}:${r.t.tag}`);
-    return !prev || prev.digest !== r.t.digest || prev.osBuild !== r.t.osBuild;
-  });
-}
-
-function showNotice(latest: Row[]): void {
-  const total = ctx.changed.size;
-  const example = latest[0];
-  notice.replaceChildren(
-    h('span', { class: 'bell' }, icon('bell', 18)),
-    h(
-      'span',
-      { class: 'notice-text' },
-      h('strong', { text: `${total} moving ${total === 1 ? 'tag' : 'tags'} changed` }),
-      ' since you opened this page.',
-      example ? ` ${example.image}:${example.t.tag} now points to ${example.t.osBuild ? `OS build ${example.t.osBuild}` : 'a new digest'}.` : '',
-    ),
-    h('button', { class: 'link-btn', attrs: { type: 'button' }, text: 'Show changes', on: { click: () => ctx.navigate({ view: 'feed', month: '', day: '' }) } }),
-    h('button', { class: 'close', attrs: { type: 'button', 'aria-label': 'Dismiss' }, text: '×', on: { click: () => (notice.hidden = true) } }),
-  );
-  notice.hidden = false;
-}
-
-async function checkForUpdates(): Promise<void> {
-  const validator = await currentValidator();
-  if (validator && validator === data.validator) return;
-  const next = await loadData();
-  if (next.tags.generatedAt === data.tags.generatedAt) {
-    data = next;
-    return;
-  }
-  const moved = movedTags(data, next);
-  for (const r of moved) ctx.changed.add(`${r.image}:${r.t.tag}`);
-  data = next;
-  fillOptions();
-  renderStats();
-  writeForm(state.filters);
-  render();
-  if (moved.length) showNotice(moved);
-}
-
 // --- Wiring -----------------------------------------------------------------------
 
 function wirePopovers(): void {
@@ -325,7 +264,7 @@ function wirePopovers(): void {
       for (const other of pops) if (other !== d) other.open = false;
       // Keep the panel on screen: anchor it to the right edge when it would overflow.
       const panel = d.querySelector<HTMLElement>('.pop-panel');
-      if (panel && !d.classList.contains('pop-right')) {
+      if (panel) {
         panel.classList.remove('flip');
         if (panel.getBoundingClientRect().right > document.documentElement.clientWidth - 8) panel.classList.add('flip');
       }
@@ -397,15 +336,6 @@ function wireUp(): void {
       results.focus({ preventScroll: true }); // keep the filters in view
     },
   });
-
-  startLive({
-    choices: byId('refresh-every'),
-    button: byId<HTMLButtonElement>('refresh-now'),
-    status: byId('live'),
-    label: byId('live-label'),
-    statusText: byId('live-text'),
-    check: checkForUpdates,
-  });
 }
 
 async function start(): Promise<void> {
@@ -418,7 +348,6 @@ async function start(): Promise<void> {
     results.replaceChildren(h('p', { class: 'error', text: error instanceof Error ? error.message : String(error) }));
     return;
   }
-  ctx.newSince = data.tags.generatedAt;
   fillOptions();
   renderStats();
   writeForm(state.filters);

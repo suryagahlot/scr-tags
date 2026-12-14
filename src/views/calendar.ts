@@ -318,7 +318,7 @@ export function renderCalendar(root: HTMLElement, data: Data, state: State, ctx:
       panel.append(
         h('h3', { text: `Moving tag changes · ${dayEvents.length.toLocaleString()}` }),
         h('p', { class: 'hint', text: 'Each change listed separately, oldest first.' }),
-        h('ol', { class: 'events' }, ...dayEvents.map((e) => eventCard(e, e.ev.detectedAt > ctx.newSince, positions.get(e)))),
+        h('ol', { class: 'events' }, ...dayEvents.map((e) => eventCard(e, positions.get(e)))),
       );
     } else {
       panel.append(h('p', { class: 'hint', text: historyNote(data.events) }));

@@ -6,10 +6,6 @@ import { fullText, timeEl, timeText, timeTitle } from '../time.ts';
 export interface ViewContext {
   /** Updates the state (and URL) and re-renders. */
   navigate(change: { month?: string; day?: string; view?: 'feed'; sort?: string }): void;
-  /** "image:tag" keys whose digest or OS build changed since the page was opened. */
-  changed: Set<string>;
-  /** Events detected after this ISO time arrived while the page was open. */
-  newSince: string;
 }
 
 export function kindBadge(kind: 'moving' | 'fixed'): HTMLElement {
@@ -67,10 +63,6 @@ export function provenanceNotes(t: TagRecord): (HTMLElement | null)[] {
   ];
 }
 
-export function changedFlag(): HTMLElement {
-  return h('span', { class: 'flag flag-changed', text: 'CHANGED' });
-}
-
 /** "before → after" with red/green values and a screen-reader friendly "changed to". */
 export function change(before: Node | string, after: Node | string): HTMLElement {
   return h(
@@ -116,15 +108,14 @@ function ordinal(n: number): string {
 }
 
 /** A change card. withTime: false when a heading above already gives the time (What's new groups by check). */
-export function eventCard(e: EventRow, isNew: boolean, sameDay?: { nth: number; total: number }, withTime = true): HTMLLIElement {
+export function eventCard(e: EventRow, sameDay?: { nth: number; total: number }, withTime = true): HTMLLIElement {
   const { ev } = e;
   return h(
     'li',
-    { class: isNew ? 'card event is-new' : 'card event' },
+    { class: 'card event' },
     withTime ? h(
       'div',
       { class: 'event-time' },
-      isNew ? h('div', { class: 'new', text: 'New' }) : null,
       h('time', { attrs: { datetime: ev.detectedAt, title: timeTitle(ev.detectedAt, 'detected') }, text: timeText(ev.detectedAt) }),
     ) : null,
     h(
@@ -136,7 +127,6 @@ export function eventCard(e: EventRow, isNew: boolean, sameDay?: { nth: number; 
         h('span', { class: 'tag-name', text: `${ev.image}:${ev.tag}` }),
         copyButton(`${ev.image}:${ev.tag}`, 'image and tag'),
         ev.before === null ? h('span', { class: 'flag flag-new', text: 'NEW TAG' }) : null,
-        !withTime && isNew ? h('span', { class: 'flag flag-changed', text: 'NEW' }) : null,
         sameDay && sameDay.total > 1 ? h('span', { class: 'muted', text: `${ordinal(sameDay.nth)} of ${sameDay.total} updates that day` }) : null,
       ),
       h(

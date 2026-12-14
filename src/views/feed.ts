@@ -2,7 +2,7 @@ import { filterEvents, type Data } from '../data.ts';
 import { h } from '../dom.ts';
 import type { State } from '../state.ts';
 import { dayKey, timeText, timeTitle } from '../time.ts';
-import { empty, eventCard, historyNote, paged, sameDayIndex, type ViewContext } from './common.ts';
+import { empty, eventCard, historyNote, paged, sameDayIndex } from './common.ts';
 
 const dayName = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
@@ -15,7 +15,7 @@ function dayHeading(day: string): string {
   return prefix + dayName.format(date);
 }
 
-export function renderFeed(root: HTMLElement, data: Data, state: State, ctx: ViewContext): string {
+export function renderFeed(root: HTMLElement, data: Data, state: State): string {
   const events = filterEvents(data.events, state.filters);
   if (events.length === 0) {
     root.append(
@@ -54,7 +54,7 @@ export function renderFeed(root: HTMLElement, data: Data, state: State, ctx: Vie
         current = h('ol', { class: 'events', attrs: { 'data-day': day, 'data-check': check } });
         out.push(current);
       }
-      current.append(eventCard(e, e.ev.detectedAt > ctx.newSince, positions.get(e), false));
+      current.append(eventCard(e, positions.get(e), false));
     }
     return out;
   }

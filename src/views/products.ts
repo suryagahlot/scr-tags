@@ -2,7 +2,7 @@ import { filterRows, type Data, type Row } from '../data.ts';
 import { copyButton, digestEl, h, icon } from '../dom.ts';
 import type { State } from '../state.ts';
 import { ago } from '../time.ts';
-import { changedFlag, empty, provenanceNotes, updatedEl, type ViewContext } from './common.ts';
+import { empty, provenanceNotes, updatedEl } from './common.ts';
 
 const byTagDesc = new Intl.Collator('en', { numeric: true }).compare;
 
@@ -35,7 +35,7 @@ function pointsTo(data: Data, { image, t }: Row, win: string): Node {
   return h('div', { class: 'points' }, h('span', {}, icon('arrow', 12), fixedTags(data, image, t.digest)));
 }
 
-function tagRow(data: Data, row: Row, changed: boolean, win: string): HTMLTableRowElement {
+function tagRow(data: Data, row: Row, win: string): HTMLTableRowElement {
   const { t } = row;
   return h(
     'tr',
@@ -43,7 +43,7 @@ function tagRow(data: Data, row: Row, changed: boolean, win: string): HTMLTableR
     h(
       'th',
       { attrs: { scope: 'row' } },
-      h('div', { class: 'tag-name' }, t.tag, copyButton(t.tag, 'tag'), changed ? changedFlag() : null),
+      h('div', { class: 'tag-name' }, t.tag, copyButton(t.tag, 'tag')),
       t.platforms ? h('div', { class: 'img-name', text: 'multi-platform' }) : null,
     ),
     h('td', {}, pointsTo(data, row, win)),
@@ -58,7 +58,7 @@ function tagRow(data: Data, row: Row, changed: boolean, win: string): HTMLTableR
   );
 }
 
-function productTable(data: Data, image: string, rows: Row[], ctx: ViewContext, win: string): HTMLElement {
+function productTable(data: Data, image: string, rows: Row[], win: string): HTMLElement {
   const headers = ['Moving tag', 'Points to', 'OS build', 'Digest', 'Updated'];
   return h(
     'div',
@@ -67,12 +67,12 @@ function productTable(data: Data, image: string, rows: Row[], ctx: ViewContext, 
       'table',
       { class: 'table' },
       h('thead', {}, h('tr', {}, ...headers.map((x) => h('th', { attrs: { scope: 'col' }, text: x })))),
-      h('tbody', {}, ...rows.map((r) => tagRow(data, r, ctx.changed.has(`${image}:${r.t.tag}`), win))),
+      h('tbody', {}, ...rows.map((r) => tagRow(data, r, win))),
     ),
   );
 }
 
-export function renderProducts(root: HTMLElement, data: Data, state: State, ctx: ViewContext): string {
+export function renderProducts(root: HTMLElement, data: Data, state: State): string {
   const groups = new Map<string, Row[]>();
   for (const row of filterRows(data.rows, state.filters)) {
     if (row.t.kind !== 'moving') continue;
@@ -99,7 +99,6 @@ export function renderProducts(root: HTMLElement, data: Data, state: State, ctx:
     ...images.map((image) => {
       const rows = (groups.get(image) ?? []).sort((a, b) => byTagDesc(b.t.tag, a.t.tag));
       const latest = latestOf.get(image) ?? '';
-      const changedCount = rows.filter((r) => ctx.changed.has(`${image}:${r.t.tag}`)).length;
       const details = h(
         'details',
         { class: 'card product', attrs: { open: openAll } },
@@ -109,14 +108,13 @@ export function renderProducts(root: HTMLElement, data: Data, state: State, ctx:
           icon('chevron', 12),
           h('h3', { class: 'product-name', text: image }),
           h('span', { class: 'badge badge-moving', text: `${rows.length} moving ${rows.length === 1 ? 'tag' : 'tags'}` }),
-          changedCount ? h('span', { class: 'flag flag-changed', text: `${changedCount} CHANGED` }) : null,
           h('span', { class: 'spacer' }),
           h('span', { class: 'muted', text: `Updated ${ago(latest)}` }),
         ),
       );
       // Tables are built on first open, to keep filtering fast.
       const fill = () => {
-        if (details.open && details.childElementCount === 1) details.append(productTable(data, image, rows, ctx, state.filters.win));
+        if (details.open && details.childElementCount === 1) details.append(productTable(data, image, rows, state.filters.win));
       };
       details.addEventListener('toggle', fill);
       fill();

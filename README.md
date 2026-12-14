@@ -2,6 +2,8 @@
 
 **Unofficial community tool.** Not affiliated with, endorsed by or supported by Sitecore.
 
+**Live site: <https://suryagahlot.github.io/scr-tags/>**
+
 A static web app for browsing the container image tags published to `scr.sitecore.com`:
 search and filter tags, see which fixed tag each moving tag (such as `10.4.1-ltsc2022`) points to,
 and follow digest and OS build changes over time.
@@ -44,11 +46,8 @@ guarantee.
 - **Saved filters**: once filters are set, "Save filters" in the filter bar names them; the "Saved"
   menu next to the filters loads one, renames it (pencil) or deletes it (trash, with a few seconds
   to undo). Stored in your browser's localStorage.
-- **Live updates**: the page checks for new data every 5 minutes (or every 1 or 15 minutes, or never;
-  your choice is saved in the browser) with a small HEAD request that compares the data file's ETag,
-  reloads the data when it changed, and shows a notice with how many moving tags changed, one
-  example and a "Show changes" link. **Check now** in the Live menu checks right
-  away.
+- **Fresh data on every load**: the data workflow checks every 5 minutes and publishes when something
+  changed; the page always fetches the latest copy, so a refresh shows the newest data.
 - **Light and dark themes**: follows the system by default, or pick one.
 - **Summary**: the header shows the latest push to scr.sitecore.com (which image and tag, and
   when), when this tool's data was last refreshed, and that Sitecore's tag list can lag the
@@ -133,7 +132,7 @@ Other scripts:
 
 ## Using it
 
-Use the hosted site linked from this repository's About section; there's no need to run your own
+Use the hosted site, <https://suryagahlot.github.io/scr-tags/>; there's no need to run your own
 copy. Each copy that runs the data workflow adds its own load on `scr.sitecore.com`, so please don't
 enable it unless you really need a separate instance.
 

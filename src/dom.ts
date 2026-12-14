@@ -35,7 +35,6 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 const ICONS = {
   arrow: 'M3 8h10M9 4l4 4-4 4',
   chevron: 'M4 6l4 4 4-4',
-  bell: 'M8 2a4 4 0 0 0-4 4v3l-1.5 2h11L12 9V6a4 4 0 0 0-4-4zM6.5 13.5a1.5 1.5 0 0 0 3 0',
   external: 'M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4',
   x: 'M4 4l8 8M12 4l-8 8',
   copy: 'M5.5 5.5h7.5v8h-7.5zM3 10.5V2.5h7.5',

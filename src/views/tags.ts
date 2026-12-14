@@ -37,9 +37,9 @@ function sortLabel(sort: string): string {
   const name = ({ image: 'image and tag', type: 'type', os: 'OS build', win: 'Windows version' } as Record<string, string>)[key] ?? key;
   return key === 'updated' ? (desc ? 'newest first' : 'oldest first') : `by ${name}${desc ? ', descending' : ''}`;
 }
-import { changedFlag, empty, kindBadge, paged, provenanceNotes, targetChips, updatedEl, type ViewContext } from './common.ts';
+import { empty, kindBadge, paged, provenanceNotes, targetChips, updatedEl, type ViewContext } from './common.ts';
 
-function rowEl({ image, t }: Row, changed: boolean, win: string): HTMLTableRowElement {
+function rowEl({ image, t }: Row, win: string): HTMLTableRowElement {
   return h(
     'tr',
     {},
@@ -47,7 +47,7 @@ function rowEl({ image, t }: Row, changed: boolean, win: string): HTMLTableRowEl
       'td',
       {},
       h('div', { class: 'img-name', text: image }),
-      h('div', { class: 'tag-name' }, t.tag, copyButton(t.tag, 'tag'), changed ? changedFlag() : null),
+      h('div', { class: 'tag-name' }, t.tag, copyButton(t.tag, 'tag')),
     ),
     h('td', {}, kindBadge(t.kind)),
     h('td', { class: 'build', text: t.osBuild || (t.platforms ? `${t.platforms.length} platforms` : 'n/a') }),
@@ -97,7 +97,7 @@ export function renderTags(root: HTMLElement, data: Data, state: State, ctx: Vie
     h('thead', {}, h('tr', {}, ...COLUMNS.map(headerCell))),
     tbody,
   );
-  const pager = paged(rows, 200, tbody, (page) => page.map((r) => rowEl(r, ctx.changed.has(`${r.image}:${r.t.tag}`), state.filters.win)), `tags · ${sortLabel(state.sort)}`);
+  const pager = paged(rows, 200, tbody, (page) => page.map((r) => rowEl(r, state.filters.win)), `tags · ${sortLabel(state.sort)}`);
   root.append(h('h2', { class: 'sr-only', text: 'Tags' }), h('div', { class: 'card table-wrap tags-wrap', attrs: { tabindex: 0, role: 'region', 'aria-label': 'Tags' } }, table), pager);
   return rows.length === 1 ? "1 tag matches." : `${rows.length.toLocaleString()} tags match.`;
 }
